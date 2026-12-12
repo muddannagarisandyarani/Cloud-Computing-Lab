@@ -72,7 +72,9 @@ export default function Sidebar({ isOpen, onClose, dbStatus }) {
             />
             <span>
               {dbStatus === null
-                ? "Checking Atlas..."
+                ? "Checking Status..."
+                : dbStatus.label
+                ? dbStatus.label
                 : dbStatus.connected
                 ? "Atlas Connected"
                 : "Atlas Disconnected"}

@@ -31,7 +31,11 @@ export default function PdfViewerModal({ file, viewUrl, downloadUrl, onClose }) 
               <ExternalLink size={15} />
               <span>Open Tab</span>
             </a>
-            <a href={downloadUrl} className="btn btn-primary btn-sm">
+            <a
+              href={downloadUrl}
+              download={file.originalName || "document.pdf"}
+              className="btn btn-primary btn-sm"
+            >
               <Download size={15} />
               <span>Download</span>
             </a>

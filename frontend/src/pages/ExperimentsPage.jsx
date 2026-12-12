@@ -618,7 +618,11 @@ export default function ExperimentsPage() {
                                     <ExternalLink size={14} />
                                     <span>View</span>
                                   </a>
-                                  <a href={downloadUrl} className="btn btn-primary btn-sm">
+                                  <a
+                                    href={downloadUrl}
+                                    download={file.originalName}
+                                    className="btn btn-primary btn-sm"
+                                  >
                                     <Download size={14} />
                                     <span>Download</span>
                                   </a>
