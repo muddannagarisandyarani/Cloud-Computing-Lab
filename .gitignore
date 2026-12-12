@@ -1,0 +1,16 @@
+# Dependencies
+node_modules/
+
+# Environment secrets
+.env
+.env.local
+.env.*.local
+backend/.env
+
+# Build artifacts & local uploads
+frontend/dist/
+backend/uploads/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
