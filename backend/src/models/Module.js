@@ -12,8 +12,33 @@ const pdfFileSchema = new mongoose.Schema(
   { _id: true }
 );
 
+const syllabusItemSchema = new mongoose.Schema(
+  {
+    label: { type: String, required: true, trim: true },
+    subitems: { type: [String], default: [] },
+  },
+  { _id: false }
+);
+
+const syllabusSectionSchema = new mongoose.Schema(
+  {
+    heading: { type: String, required: true, trim: true },
+    items: { type: [syllabusItemSchema], default: [] },
+  },
+  { _id: false }
+);
+
 const moduleSchema = new mongoose.Schema(
   {
+    moduleNumber: {
+      type: Number,
+      default: null,
+    },
+    periods: {
+      type: String,
+      default: "",
+      trim: true,
+    },
     title: {
       type: String,
       required: [true, "Module title is required"],
@@ -25,6 +50,10 @@ const moduleSchema = new mongoose.Schema(
       default: "",
       trim: true,
       maxlength: [4000, "Module description cannot exceed 4000 characters"],
+    },
+    syllabus: {
+      type: [syllabusSectionSchema],
+      default: [],
     },
     pdfs: {
       type: [pdfFileSchema],

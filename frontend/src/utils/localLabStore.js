@@ -1,8 +1,11 @@
+import { DEFAULT_MODULES } from "../data/defaultModules";
+
 const DB_NAME = "cloud_computing_lab_portal_v1";
 const DB_VERSION = 1;
 const STORE_MODULES = "modules";
 const STORE_EXPERIMENTS = "experiments";
 const STORE_FILES = "files";
+const SEED_FLAG_KEY = "cc_lab_default_modules_seeded_v1";
 
 const blobUrlCache = new Map();
 
@@ -140,6 +143,54 @@ function parseJsonArray(raw) {
   }
 }
 
+function sortModules(items = []) {
+  return [...items].sort((a, b) => {
+    const aNum = typeof a.moduleNumber === "number" ? a.moduleNumber : Number.POSITIVE_INFINITY;
+    const bNum = typeof b.moduleNumber === "number" ? b.moduleNumber : Number.POSITIVE_INFINITY;
+    if (aNum !== bNum) return aNum - bNum;
+    return new Date(b.createdAt) - new Date(a.createdAt);
+  });
+}
+
+async function ensureDefaultModulesSeeded() {
+  const alreadySeeded =
+    typeof localStorage !== "undefined" && localStorage.getItem(SEED_FLAG_KEY) === "1";
+  if (alreadySeeded) return;
+
+  const existing = await getAllRecords(STORE_MODULES);
+  const byId = new Map(existing.map((m) => [m._id, m]));
+
+  for (const def of DEFAULT_MODULES) {
+    if (byId.has(def._id)) continue;
+    const matchByNumber = existing.find((m) => {
+      if (m.moduleNumber === def.moduleNumber) return true;
+      const titleLower = (m.title || "").toLowerCase();
+      return (
+        titleLower.includes(`module ${def.moduleNumber}`) ||
+        titleLower.includes(`module-${def.moduleNumber}`) ||
+        titleLower.includes(def.title.toLowerCase())
+      );
+    });
+
+    if (matchByNumber) {
+      if (!Array.isArray(matchByNumber.syllabus) || matchByNumber.syllabus.length === 0) {
+        await putRecord(STORE_MODULES, {
+          ...matchByNumber,
+          moduleNumber: matchByNumber.moduleNumber || def.moduleNumber,
+          periods: matchByNumber.periods || def.periods,
+          syllabus: def.syllabus,
+        });
+      }
+    } else {
+      await putRecord(STORE_MODULES, { ...def });
+    }
+  }
+
+  if (typeof localStorage !== "undefined") {
+    localStorage.setItem(SEED_FLAG_KEY, "1");
+  }
+}
+
 export const localLabStore = {
   async getHealth() {
     return {
@@ -154,6 +205,7 @@ export const localLabStore = {
   },
 
   async getHomeSummary() {
+    await ensureDefaultModulesSeeded();
     const [modules, experiments] = await Promise.all([
       getAllRecords(STORE_MODULES),
       getAllRecords(STORE_EXPERIMENTS),
@@ -163,15 +215,16 @@ export const localLabStore = {
       data: {
         totalModules: modules.length,
         totalExperiments: experiments.length,
-        recentModules: modules.slice(0, 4),
+        recentModules: sortModules(modules).slice(0, 4),
         recentExperiments: experiments.slice(0, 4),
       },
     };
   },
 
   async getModules() {
+    await ensureDefaultModulesSeeded();
     const raw = await getAllRecords(STORE_MODULES);
-    const data = await hydrateFileUrls(raw, "pdfs");
+    const data = await hydrateFileUrls(sortModules(raw), "pdfs");
     return { success: true, data };
   },
 
