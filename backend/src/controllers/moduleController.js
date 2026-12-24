@@ -1,5 +1,22 @@
 const Module = require("../models/Module");
+const { DEFAULT_MODULES } = require("../data/defaultModules");
 const { uploadBufferToGridFS, deleteFromGridFS } = require("../middleware/upload");
+
+let seedingPromise = null;
+
+async function ensureDefaultModulesSeeded() {
+  if (seedingPromise) return seedingPromise;
+  seedingPromise = (async () => {
+    const count = await Module.countDocuments();
+    if (count > 0) return;
+    await Module.insertMany(DEFAULT_MODULES);
+  })().finally(() => {
+    seedingPromise = null;
+  });
+  return seedingPromise;
+}
+
+exports.ensureDefaultModulesSeeded = ensureDefaultModulesSeeded;
 
 function parseJsonArray(raw) {
   if (!raw) return [];
@@ -18,7 +35,8 @@ async function storeModulePdfs(files = []) {
 
 exports.getModules = async (_req, res, next) => {
   try {
-    const modules = await Module.find().sort({ createdAt: -1 });
+    await ensureDefaultModulesSeeded();
+    const modules = await Module.find().sort({ moduleNumber: 1, createdAt: -1 });
     res.json({ success: true, data: modules });
   } catch (err) {
     next(err);

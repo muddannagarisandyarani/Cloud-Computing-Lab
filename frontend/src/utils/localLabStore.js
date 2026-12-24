@@ -152,43 +152,53 @@ function sortModules(items = []) {
   });
 }
 
+let seedPromise = null;
+
 async function ensureDefaultModulesSeeded() {
-  const alreadySeeded =
-    typeof localStorage !== "undefined" && localStorage.getItem(SEED_FLAG_KEY) === "1";
-  if (alreadySeeded) return;
+  if (seedPromise) return seedPromise;
+  seedPromise = (async () => {
+    const existing = await getAllRecords(STORE_MODULES);
+    const alreadySeeded =
+      typeof localStorage !== "undefined" && localStorage.getItem(SEED_FLAG_KEY) === "1";
 
-  const existing = await getAllRecords(STORE_MODULES);
-  const byId = new Map(existing.map((m) => [m._id, m]));
+    // Only skip if already seeded AND at least one module exists in IndexedDB
+    if (alreadySeeded && existing.length > 0) return;
 
-  for (const def of DEFAULT_MODULES) {
-    if (byId.has(def._id)) continue;
-    const matchByNumber = existing.find((m) => {
-      if (m.moduleNumber === def.moduleNumber) return true;
-      const titleLower = (m.title || "").toLowerCase();
-      return (
-        titleLower.includes(`module ${def.moduleNumber}`) ||
-        titleLower.includes(`module-${def.moduleNumber}`) ||
-        titleLower.includes(def.title.toLowerCase())
-      );
-    });
+    const byId = new Map(existing.map((m) => [m._id, m]));
 
-    if (matchByNumber) {
-      if (!Array.isArray(matchByNumber.syllabus) || matchByNumber.syllabus.length === 0) {
-        await putRecord(STORE_MODULES, {
-          ...matchByNumber,
-          moduleNumber: matchByNumber.moduleNumber || def.moduleNumber,
-          periods: matchByNumber.periods || def.periods,
-          syllabus: def.syllabus,
-        });
+    for (const def of DEFAULT_MODULES) {
+      if (byId.has(def._id)) continue;
+      const matchByNumber = existing.find((m) => {
+        if (m.moduleNumber === def.moduleNumber) return true;
+        const titleLower = (m.title || "").toLowerCase();
+        return (
+          titleLower.includes(`module ${def.moduleNumber}`) ||
+          titleLower.includes(`module-${def.moduleNumber}`) ||
+          titleLower.includes(def.title.toLowerCase())
+        );
+      });
+
+      if (matchByNumber) {
+        if (!Array.isArray(matchByNumber.syllabus) || matchByNumber.syllabus.length === 0) {
+          await putRecord(STORE_MODULES, {
+            ...matchByNumber,
+            moduleNumber: matchByNumber.moduleNumber || def.moduleNumber,
+            periods: matchByNumber.periods || def.periods,
+            syllabus: def.syllabus,
+          });
+        }
+      } else {
+        await putRecord(STORE_MODULES, { ...def });
       }
-    } else {
-      await putRecord(STORE_MODULES, { ...def });
     }
-  }
 
-  if (typeof localStorage !== "undefined") {
-    localStorage.setItem(SEED_FLAG_KEY, "1");
-  }
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(SEED_FLAG_KEY, "1");
+    }
+  })().finally(() => {
+    seedPromise = null;
+  });
+  return seedPromise;
 }
 
 export const localLabStore = {
